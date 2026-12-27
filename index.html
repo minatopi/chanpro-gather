@@ -1682,13 +1682,60 @@ function chatFileCard(match){
  const box=document.createElement(&quot;div&quot;),title=document.createElement(&quot;div&quot;),note=document.createElement(&quot;small&quot;);
  box.style.cssText=&quot;padding:10px;max-width:min(460px,65vw);overflow-wrap:anywhere&quot;;
  let name;try{name=decodeURIComponent(encoded)}catch{return document.createTextNode(match[0])}
- title.textContent=&quot;📎 &quot;+name;
- note.textContent=Math.ceil(Number(size)/1024)+&quot; KB ・ &quot;+new Date(+expiry).toLocaleString()+&quot; まで&quot;;
- box.append(title,note,document.createElement(&quot;br&quot;));
- if(Date.now()&gt;=+expiry){box.append(&quot;期限切れ&quot;);return box}
- const preview=document.createElement(&quot;div&quot;),info=document.createElement(&quot;div&quot;);
- const room=userRoom;
  const kind=n=&gt;/\.(mp4|webm|mov|m4v|ogv|mkv|avi)$/i.test(n)?&quot;video&quot;:/\.(mp3|wav|m4a|aac|ogg|flac|opus)$/i.test(n)?&quot;audio&quot;:/\.pdf$/i.test(n)?&quot;pdf&quot;:/\.(txt|md|csv|json|log|html?|css|js|ts|py|xml|ya?ml|sql|java|c|cpp|rs|go|sh)$/i.test(n)?&quot;text&quot;:&quot;&quot;;
+
+ const room=userRoom,video=kind(name)===&quot;video&quot;;
+ const face=document.createElement(&quot;button&quot;),tools=document.createElement(&quot;div&quot;);
+ face.type=&quot;button&quot;;face.title=name;face.setAttribute(&quot;aria-label&quot;,name+&quot; の操作を表示&quot;);
+ face.setAttribute(&quot;aria-expanded&quot;,&quot;false&quot;);
+ face.style.cssText=&quot;display:flex;align-items:center;gap:8px;padding:0;border:0;background:transparent;color:inherit;cursor:pointer;max-width:100%;text-align:left&quot;;
+ const icon=document.createElement(&quot;span&quot;);
+ icon.textContent=video?&quot;▶&quot;:&quot;📄&quot;;
+ icon.style.cssText=&quot;font-size:32px;flex:none&quot;;
+ face.append(icon);
+ if(video){
+  face.style.cssText+=&quot;;position:relative;width:min(280px,60vw);aspect-ratio:16/9;justify-content:center;background:#182331;color:white;overflow:hidden;border-radius:12px&quot;;
+  icon.style.cssText=&quot;position:absolute;z-index:1;border-radius:50%;background:#0009;padding:10px 13px;font-size:18px&quot;;
+ }else face.append(document.createTextNode(name));
+ title.textContent=name;
+ note.textContent=Math.ceil(Number(size)/1024)+&quot; KB ・ &quot;+new Date(+expiry).toLocaleString()+&quot; まで&quot;;
+ if(Date.now()&gt;=+expiry){box.append(title,&quot;期限切れ&quot;);return box}
+ tools.hidden=true;
+ if(video)tools.append(title);
+ tools.append(note,document.createElement(&quot;br&quot;));
+ box.append(face,tools);
+ const preview=document.createElement(&quot;div&quot;),info=document.createElement(&quot;div&quot;);
+ face.onclick=()=&gt;{
+  tools.hidden=!tools.hidden;
+  face.setAttribute(&quot;aria-expanded&quot;,String(!tools.hidden));
+  if(tools.hidden){release();if(kind(name))tools.querySelector(&quot;button&quot;).textContent=&quot;プレビュー&quot;}
+ };
+ if(video){
+  async function thumbnail(){
+   try{
+    const item=await window.__gatherParentBridge.chatFile(&quot;thumbnail&quot;,room,id);
+    if(!face.isConnected||item.name!==name)return;
+    const clip=document.createElement(&quot;video&quot;);
+    clip.muted=true;clip.playsInline=true;clip.preload=&quot;auto&quot;;
+    clip.onloadeddata=()=&gt;{
+     const canvas=document.createElement(&quot;canvas&quot;);
+     canvas.width=480;canvas.height=270;
+     const scale=Math.min(canvas.width/clip.videoWidth,canvas.height/clip.videoHeight);
+     const w=clip.videoWidth*scale,h=clip.videoHeight*scale;
+     canvas.getContext(&quot;2d&quot;).drawImage(clip,(480-w)/2,(270-h)/2,w,h);
+     canvas.style.width=&quot;100%&quot;;face.prepend(canvas);
+     clip.removeAttribute(&quot;src&quot;);clip.load();
+    };
+    clip.src=item.url+&quot;#t=0.1&quot;;
+   }catch{icon.textContent=&quot;▶&quot;}
+  }
+  if(window.IntersectionObserver){
+   const observer=new IntersectionObserver(entries=&gt;{
+    if(entries.some(entry=&gt;entry.isIntersecting)){observer.disconnect();thumbnail()}
+   });
+   observer.observe(face);
+  }else thumbnail();
+ }
  let loading,objectURL;
  function release(){if(objectURL)URL.revokeObjectURL(objectURL);objectURL=null;preview.replaceChildren()}
  for(const view of kind(name)?[true,false]:[false]){
@@ -1726,9 +1773,9 @@ function chatFileCard(match){
     button.textContent=&quot;閉じる&quot;;
    }catch(err){info.textContent=err.message}finally{loading=null;button.disabled=false}
   };
-  box.append(button);
+  tools.append(button);
  }
- box.append(info,preview);return box;
+ tools.append(info,preview);return box;
 }
 function createMessageContent(e){
  const attachment=/\[file:([a-f0-9-]{36}):(\d{13}):(\d{1,9}):([^\]\s]{1,1700})\]$/.exec(e);
@@ -2254,10 +2301,10 @@ body.gather-fullscreen-chat #gatherParticipantsButton{display:none!important}
  const response=await fetch(window.CHANPRO_API_ORIGIN+path,{
   method:"POST",cache:"no-store",
   headers:{Authorization:"Bearer "+window.__gatherSessionToken,"Content-Type":upload?(item.type||"application/octet-stream"):"application/json"},
-  body:upload?item:JSON.stringify({action:"chat-file-open",payload:{id:item,roomName:room}})
+  body:upload?item:JSON.stringify({action:"chat-file-open",payload:{id:item,roomName:room,thumbnail:op==="thumbnail"}})
  });
  if(!response.ok)throw Error((await response.json().catch(()=>({}))).error||"ファイルを取得できません");
- result=upload?await response.json():{blob:await response.blob(),name:decodeURIComponent(response.headers.get("X-File-Name"))};
+ result=(upload||op==="thumbnail")?await response.json():{blob:await response.blob(),name:decodeURIComponent(response.headers.get("X-File-Name"))};
 }else if(data.method==="gatherSecureApi"){if(typeof window.gatherSecureApi!=="function")throw new Error("secure API が利用できません");result=await window.gatherSecureApi(...args)}else if(data.method==="gatherBanUser"){if(typeof window.gatherBanUser!=="function")throw new Error("BAN API が利用できません");result=await window.gatherBanUser(...args)}else if(data.method==="gatherChatImageUpload"){if(typeof window.gatherChatImageUpload!=="function")throw new Error("画像アップロード API が利用できません");result=await window.gatherChatImageUpload(...args)}else if(data.method==="posthogDeviceBanCheck"){if(typeof window.ChanProShared?.posthogDeviceBanCheck!=="function")throw new Error("PostHog確認 API が利用できません");result=await window.ChanProShared.posthogDeviceBanCheck(...args)}else throw new Error("未対応のAPIです")}catch(e){ok=false;error=e?.message||String(e)}try{event.source.postMessage({type:"gather-chat-rpc-result",id:data.id,ok,result,error},"*")}catch(e){console.warn("チャットAPI応答:",e)}return}if(data.type==="gather-confirm-delete"){if(!peer||event.source!==peer)return;let confirmed=false;try{confirmed=await (typeof window.htmlConfirm==="function"?window.htmlConfirm(data.message||"アカウントを削除しますか？"):Promise.resolve(false))}catch(_){}try{event.source.postMessage({type:"gather-confirm-delete-result",id:data.id,confirmed},"*")}catch(_){} }});const notify=()=>sendSession();document.addEventListener("DOMContentLoaded",notify);window.addEventListener("load",notify);const after=window.afterLogin;if(typeof after==="function"&&!after.__gatherPostMessageWrapped){const wrapped=async function(...args){const result=await after.apply(this,args);notify();return result};wrapped.__gatherPostMessageWrapped=true;window.afterLogin=wrapped}})()</script>
 <script id="gather-expose-shared-session-variables">(()=>{try{Object.defineProperty(window,"currentUser",{configurable:!0,enumerable:!0,get(){try{return"undefined"!=typeof currentUser?currentUser:null}catch(r){return null}},set(value){try{currentUser=value}catch(r){console.warn("currentUser更新:",r)}}}),Object.defineProperty(window,"currentPasswordHash",{configurable:!0,enumerable:!0,get(){try{return"undefined"!=typeof currentPasswordHash?currentPasswordHash:""}catch(r){return""}},set(value){try{currentPasswordHash=String(value||"")}catch(r){console.warn("currentPasswordHash更新:",r)}}})}catch(r){console.warn("共有変数公開:",r)}})()</script>
 <style id="chanpro-wide-chat-final-fix">#app.chanpro-chat-wide-open>.sidebar{display:none!important}#app.chanpro-chat-wide-open>.main,#app.chanpro-chat-wide-open>.rightbar{display:none!important;visibility:hidden!important;pointer-events:none!important}#app.chanpro-chat-wide-open #chatPage{display:block!important;position:static!important;width:100%!important;max-width:none!important;min-height:0!important;margin:0!important;padding:0!important}#app.chanpro-chat-wide-open #chatPage .pageHeader{display:none!important}#app.chanpro-chat-wide-open #chatPageFrameWrap{display:block!important;position:fixed!important;inset:0!important;z-index:10010!important;width:100vw!important;height:100dvh!important;max-width:none!important;min-width:0!important;min-height:0!important;margin:0!important;padding:0!important;overflow:hidden!important;background:var(--gather-surface,#fff)!important;border:0!important}#app.chanpro-chat-wide-open #chatPageFrame{display:block!important;position:absolute!important;inset:0!important;width:100%!important;height:100%!important;min-width:0!important;min-height:0!important;max-width:none!important;border:0!important;margin:0!important;padding:0!important;background:var(--gather-surface,#fff)!important}#chanproTopReveal{z-index:10022!important}#chanproTopBar{z-index:10023!important}@media(max-width:600px){#app.chanpro-chat-wide-open #chatPageFrameWrap{inset:0!important;width:100vw!important;height:100dvh!important}}</style>
