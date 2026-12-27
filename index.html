@@ -3929,8 +3929,9 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
      };
      imageBox.append(add);
     }
-    body.appendChild(imageBox);
+    if(m.role==="user")body.insertBefore(imageBox,body.querySelector(".aiMessageText"));else body.appendChild(imageBox);
     const link=document.createElement("a");link.className="aiImageOpen";link.href=liveSource(url);link.target="_blank";link.rel="noopener noreferrer";link.textContent="画像を開く";body.appendChild(link);
+    if(url.startsWith("blob:"))continue;
     const edit = document.createElement("button");
     edit.type = "button";
     edit.className = "secondary";
@@ -3986,7 +3987,12 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
   try {
    if (!await window.gatherConfirmMessage("\u300c" + (item.title || "\u65b0\u3057\u3044\u30c1\u30e3\u30c3\u30c8") + "\u300d\u306e\u4f1a\u8a71\u3068\u30e1\u30c3\u30bb\u30fc\u30b8\u3092\u524a\u9664\u3057\u307e\u3059\u304b\uff1f")) return;
    status("\u5c65\u6b74\u3092\u524a\u9664\u4e2d\u2026");
-   await request("delete", { conversationId: id });
+   const removed=await request("delete", { conversationId: id });
+   for(const url of removed.imageUrls||[]){
+    if(liveImages.has(url))URL.revokeObjectURL(liveImages.get(url));
+    liveImages.delete(url);
+   }
+   cachedAiImageUploads.clear();
    conversations = conversations.filter(row => String(row.id) !== id);
    if (String(conversationId) === id) {
     stopVoiceAudio();
@@ -4159,9 +4165,8 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
    cachedAiImageUploads.set(key, uploading);
   }
   try { return await uploading; }
-  catch (error) {
+  finally {
    if (key && cachedAiImageUploads.get(key) === uploading) cachedAiImageUploads.delete(key);
-   throw error;
   }
  }
  async function uploadSelectedImages() {
@@ -4197,7 +4202,7 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
   stopVoiceAudio();
   setBusy(true);
   input.value = "";
-  const userMessage = { role: "user", content: prompt, image_urls: [] };
+  const userMessage = { role: "user", content: prompt, image_urls: selectedImages.map(entry=>entry.preview) };
   el("aiImagePreview").replaceChildren();el("aiImagePreview").classList.add("hidden");
   messages.push(userMessage);
   renderMessages();
