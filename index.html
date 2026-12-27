@@ -1545,9 +1545,9 @@ async function receiveMQTT(e,n){let o;try{o=JSON.parse(n.toString())}catch(e){re
 }if(false&amp;&amp;e.endsWith(&quot;/presence&quot;)&amp;&amp;(sameChatIdentity(o.id,clientId)||knownMembers[o.id]||(knownMembers[o.id]=!0,!o._initialSync&amp;&amp;addMsg(&quot;システム&quot;,`${o.name}さんが参加しました`,!1,Date.now())),members[o.id]={id:o.id,name:o.name,icon_url:o.icon_url||&quot;&quot;,profile:o.profile||&quot;&quot;,points:o.points||0,verified:o.verified??null,role:o.role||null,rank:Number(o.rank)||0,time:Date.now()},sameChatIdentity(o.id,clientId)&amp;&amp;(myProfile.points=o.points||0,updatePointBar(myProfile.points)),showMembers()),e.endsWith(&quot;/offline&quot;)){const e=o.id;if(!members[e])return;const n=members[e].name||o.name;delete members[e],delete knownMembers[e],addMsg(&quot;システム&quot;,`${n}さんが退出しました`,!1,Date.now()),showMembers(),1===Object.keys(members).length&amp;&amp;saveRetainHistory()}if(e.endsWith(&quot;/pins-request&quot;)){if(client&amp;&amp;pinsLoadedFromSupabase)client.publish(`chanpro-chat/${userRoom}/pins`,JSON.stringify({_sync:true,pins:Object.values(pins)}),{qos:1})}if(e.endsWith(&quot;/ban&quot;)){if(bannedUsers[o.id])return;bannedUsers[o.id]=o,addMsg(&quot;システム&quot;,`${t}さんがBANされました (${minutes}分)`,!1,Date.now()),sameChatIdentity(o.id,clientId)&amp;&amp;(isBanned=!0,document.getElementById(&quot;sendButton&quot;).disabled=!0)}if(e.endsWith(&quot;/kick&quot;)&amp;&amp;sameChatIdentity(o.id,clientId)&amp;&amp;(addMsg(&quot;システム&quot;,&quot;管理者により退出されました&quot;,!1,Date.now()),client&amp;&amp;(client.end(!0),client=null),showChatNotify(&quot;管理者により退出されました&quot;,null),location.reload()),e.endsWith(&quot;/history&quot;))receiveRetainHistory(o);else{if(e.endsWith(&quot;/pins&quot;))return receiveRetainPins(JSON.parse(n.toString()));}}}else try{const e=JSON.parse(n.toString());soundEnabled=&quot;boolean&quot;==typeof e.soundEnabled&amp;&amp;e.soundEnabled,&quot;number&quot;==typeof e.soundVolume&amp;&amp;(soundVolume=e.soundVolume,receiveSound.volume=soundVolume);const t=document.getElementById(&quot;receiveSoundToggle&quot;);t&amp;&amp;(t.checked=soundEnabled);const o=document.getElementById(&quot;receiveSoundVolume&quot;);o&amp;&amp;(o.value=soundVolume),console.log(&quot;設定復元:&quot;,e)}catch(e){console.log(&quot;設定読み込み失敗&quot;,e)}}function receiveMessage(e){if(!e.msgId||removedChatMessages.has(e.msgId))return;if(historyLoading||chatHistoryLoading){pendingHistoryMessages.push(e);return;}if(e.icon_url){iconCache[e.name]=e.icon_url;iconCache[String(e.id||&quot;&quot;).replace(/^id-/i,&quot;&quot;).toLowerCase()]=e.icon_url}if(history[e.msgId])return;history[e.msgId]=e;const n=sameChatIdentity(e.id,clientId);n||playReceiveSound(),addMsg(e.name,e.msg,n,e.time,chat,e.id,e.msgId,e.replyTo,e)}function removeImageAndUrl(e){return(e=(e=e.replace(/data:image\/[^\s]+/g,&quot;&quot;)).replace(/(https?:\/\/[^\s]+)/g,&quot;&quot;)).trim()}async function addPoints(e,msgId){if(Object.keys(members).length&lt;2)return;const text=removeImageAndUrl(e);if([...text].length&lt;=0)return;try{const result=await window.__gatherParentBridge.gatherSecureApi(&quot;chat-points&quot;,{messageId:String(msgId||&quot;&quot;),roomName:userRoom});if(Number.isFinite(Number(result?.points))){myProfile.points=Number(result.points);updatePointBar(myProfile.points)}if(result?.reason===&quot;daily_cap&quot;||result?.reason===&quot;rate_limited&quot;)console.info(&quot;チャットポイント上限:&quot;,result.reason)}catch(error){console.warn(&quot;チャットポイント更新:&quot;,error)}}let __chatSendBusy=false;async function sendMsg(){if(__chatSendBusy)return;__chatSendBusy=true;const button=document.getElementById(&quot;sendButton&quot;),oldText=button?.textContent;if(button){button.disabled=true;button.textContent=&quot;送信中…&quot;;button.setAttribute(&quot;aria-busy&quot;,&quot;true&quot;)}try{return await __sendMsgCore()}finally{__chatSendBusy=false;if(button&amp;&amp;!isBanned){button.disabled=false;button.textContent=oldText||&quot;➤&quot;;button.removeAttribute(&quot;aria-busy&quot;)}}}async function __sendMsgCore(){const userId=clientId.replace(&quot;id-&quot;,&quot;&quot;);const input=document.getElementById(&quot;msg&quot;);let text=input.value.trim();if(!text&amp;&amp;!imageData&amp;&amp;!pendingChatFile)return;const visibleLength=[...removeImageAndUrl(text)].length;if(visibleLength&gt;=200)return void showChatNotify(`メッセージは199文字以内にしてください（現在 ${visibleLength}文字）`,null);if(imageData)text+=&quot;\n&quot;+imageData;const message={msgId:crypto.randomUUID(),id:clientId,name:userName,icon_url:myProfile.icon_url,profile:myProfile.profile,points:myProfile.points,msg:text,time:Date.now()};if(replyTarget)message.replyTo={msgId:replyTarget.msgId,name:replyTarget.name,snippet:replyTarget.snippet,userId:replyTarget.userId||history[replyTarget.msgId]?.id||null};const sharedBanUntil=window.__gatherSharedSession?.ban_until||window.__CHANPRO_SHARED_LOGIN__?.ban_until||null;const banned=!!(sharedBanUntil&amp;&amp;new Date(sharedBanUntil).getTime()&gt;Date.now());if(banned){showChatNotify(&quot;BAN中のため、メッセージは自分の画面だけに表示されています&quot;,null);isBanned=true;return}try{if(!client?.connected)throw new Error(&quot;チャット未接続&quot;);if(pendingChatFile){
  const entry=pendingChatFile;
  if(!entry.saved){
-  document.getElementById(&quot;filePreview&quot;).textContent=&quot;ファイルを送信中…&quot;;
-  try{entry.saved=await window.__gatherParentBridge.chatFile(&quot;upload&quot;,userRoom,entry.file)}
-  finally{renderFilePreview()}
+  entry.uploading=true;renderFilePreview();
+  try{entry.saved=await window.__gatherParentBridge.chatFile(&quot;upload&quot;,userRoom,entry.file,await entry.poster)}
+  finally{entry.uploading=false;renderFilePreview()}
  }
  const f=entry.saved;
  text+=(text?&quot;\n&quot;:&quot;&quot;)+&quot;[file:&quot;+f.id+&quot;:&quot;+f.expires+&quot;:&quot;+f.size+&quot;:&quot;+encodeURIComponent(f.name)+&quot;]&quot;;
@@ -1668,114 +1668,117 @@ function chooseChatAttachment(event){
  input.value=&quot;&quot;;
  if(!file.size||file.size&gt;32*1024*1024)return showChatNotify(&quot;空のファイルは送信できません。上限は32MBです&quot;,null);
  imageData=null;document.getElementById(&quot;imagePreview&quot;).replaceChildren();
- pendingChatFile={file};renderFilePreview();
+ pendingChatFile={file,poster:isChatVideo(file.name)?makeChatPoster(file):null};renderFilePreview();
+}
+function isChatVideo(name){return /\.(mp4|webm|mov|m4v|ogv|mkv|avi|mpeg|mpg|3gp|flv|wmv|m2ts)$/i.test(name)}
+function makeChatPoster(file){
+ return new Promise(resolve=&gt;{
+  const clip=document.createElement(&quot;video&quot;),url=URL.createObjectURL(file);
+  const timer=setTimeout(()=&gt;finish(null),4500);
+  function finish(value){
+   clearTimeout(timer);clip.onloadeddata=clip.onerror=null;
+   clip.removeAttribute(&quot;src&quot;);clip.load();URL.revokeObjectURL(url);resolve(value);
+  }
+  clip.muted=true;clip.playsInline=true;
+  clip.onerror=()=&gt;finish(null);
+  clip.onloadeddata=()=&gt;{
+   try{
+    const canvas=document.createElement(&quot;canvas&quot;);canvas.width=320;canvas.height=180;
+    const scale=Math.min(320/clip.videoWidth,180/clip.videoHeight);
+    const w=clip.videoWidth*scale,h=clip.videoHeight*scale;
+    canvas.getContext(&quot;2d&quot;).drawImage(clip,(320-w)/2,(180-h)/2,w,h);
+    for(const quality of [.76,.5,.3]){
+     const jpeg=canvas.toDataURL(&quot;image/jpeg&quot;,quality);
+     if(jpeg.length&lt;=32000)return finish(jpeg);
+    }
+   }catch{}
+   finish(null);
+  };
+  clip.src=url+&quot;#t=0.1&quot;;
+ });
 }
 function renderFilePreview(){
  const box=document.getElementById(&quot;filePreview&quot;);box.replaceChildren();
- if(!pendingChatFile)return;
+ const entry=pendingChatFile;if(!entry)return;
  const cancel=document.createElement(&quot;button&quot;);
- cancel.textContent=&quot;✕&quot;;cancel.onclick=()=&gt;{if(!__chatSendBusy){pendingChatFile=null;renderFilePreview()}};
- box.append(pendingChatFile.file.name+&quot; ・ 保存期間1か月 &quot;,cancel);
+ cancel.textContent=&quot;✕&quot;;cancel.disabled=!!entry.uploading;cancel.setAttribute(&quot;aria-label&quot;,&quot;添付を取り消す&quot;);
+ cancel.onclick=()=&gt;{if(!__chatSendBusy){pendingChatFile=null;renderFilePreview()}};
+ box.style.cssText=&quot;display:flex;align-items:center;gap:6px;flex-wrap:wrap&quot;;
+ box.append(chatFileCard(null,entry),cancel,entry.uploading?&quot;送信中…&quot;:&quot;保存期間1か月&quot;);
 }
-function chatFileCard(match){
- const [,id,expiry,size,encoded]=match;
- const box=document.createElement(&quot;div&quot;),title=document.createElement(&quot;div&quot;),note=document.createElement(&quot;small&quot;);
- box.style.cssText=&quot;padding:10px;max-width:min(460px,65vw);overflow-wrap:anywhere&quot;;
- let name;try{name=decodeURIComponent(encoded)}catch{return document.createTextNode(match[0])}
- const kind=n=&gt;/\.(mp4|webm|mov|m4v|ogv|mkv|avi)$/i.test(n)?&quot;video&quot;:/\.(mp3|wav|m4a|aac|ogg|flac|opus)$/i.test(n)?&quot;audio&quot;:/\.pdf$/i.test(n)?&quot;pdf&quot;:/\.(txt|md|csv|json|log|html?|css|js|ts|py|xml|ya?ml|sql|java|c|cpp|rs|go|sh)$/i.test(n)?&quot;text&quot;:&quot;&quot;;
-
- const room=userRoom,video=kind(name)===&quot;video&quot;;
- const face=document.createElement(&quot;button&quot;),tools=document.createElement(&quot;div&quot;);
- face.type=&quot;button&quot;;face.title=name;face.setAttribute(&quot;aria-label&quot;,name+&quot; の操作を表示&quot;);
- face.setAttribute(&quot;aria-expanded&quot;,&quot;false&quot;);
+function chatFileCard(match,entry){
+ const box=document.createElement(&quot;div&quot;),face=document.createElement(&quot;button&quot;),info=document.createElement(&quot;div&quot;);
+ const room=userRoom,id=match?.[1],expiry=Number(match?.[2]||Infinity);
+ let name;try{name=entry?.file.name||decodeURIComponent(match[4])}catch{return document.createTextNode(&quot;添付ファイル&quot;)}
+ const video=isChatVideo(name);
+ box.style.cssText=&quot;padding:6px;max-width:min(460px,65vw);overflow-wrap:anywhere&quot;;
+ if(Date.now()&gt;=expiry){box.textContent=name+&quot; ・ 期限切れ&quot;;return box}
+ face.type=&quot;button&quot;;face.title=name;face.setAttribute(&quot;aria-label&quot;,name+&quot; を開く&quot;);
  face.style.cssText=&quot;display:flex;align-items:center;gap:8px;padding:0;border:0;background:transparent;color:inherit;cursor:pointer;max-width:100%;text-align:left&quot;;
- const icon=document.createElement(&quot;span&quot;);
- icon.textContent=video?&quot;▶&quot;:&quot;📄&quot;;
- icon.style.cssText=&quot;font-size:32px;flex:none&quot;;
- face.append(icon);
+ box.append(face,info);
  if(video){
   face.style.cssText+=&quot;;position:relative;width:min(280px,60vw);aspect-ratio:16/9;justify-content:center;background:#182331;color:white;overflow:hidden;border-radius:12px&quot;;
-  icon.style.cssText=&quot;position:absolute;z-index:1;border-radius:50%;background:#0009;padding:10px 13px;font-size:18px&quot;;
- }else face.append(document.createTextNode(name));
- title.textContent=name;
- note.textContent=Math.ceil(Number(size)/1024)+&quot; KB ・ &quot;+new Date(+expiry).toLocaleString()+&quot; まで&quot;;
- if(Date.now()&gt;=+expiry){box.append(title,&quot;期限切れ&quot;);return box}
- tools.hidden=true;
- if(video)tools.append(title);
- tools.append(note,document.createElement(&quot;br&quot;));
- box.append(face,tools);
- const preview=document.createElement(&quot;div&quot;),info=document.createElement(&quot;div&quot;);
- face.onclick=()=&gt;{
-  tools.hidden=!tools.hidden;
-  face.setAttribute(&quot;aria-expanded&quot;,String(!tools.hidden));
-  if(tools.hidden){release();if(kind(name))tools.querySelector(&quot;button&quot;).textContent=&quot;プレビュー&quot;}
- };
- if(video){
-  async function thumbnail(){
+  const play=document.createElement(&quot;span&quot;);play.textContent=&quot;▶&quot;;play.style.cssText=&quot;position:absolute;z-index:1;border-radius:50%;background:#0009;padding:10px 13px;font-size:18px&quot;;face.append(play);
+  async function showPoster(){
    try{
-    const item=await window.__gatherParentBridge.chatFile(&quot;thumbnail&quot;,room,id);
-    if(!face.isConnected||item.name!==name)return;
-    const clip=document.createElement(&quot;video&quot;);
-    clip.muted=true;clip.playsInline=true;clip.preload=&quot;auto&quot;;
-    clip.onloadeddata=()=&gt;{
-     const canvas=document.createElement(&quot;canvas&quot;);
-     canvas.width=480;canvas.height=270;
-     const scale=Math.min(canvas.width/clip.videoWidth,canvas.height/clip.videoHeight);
-     const w=clip.videoWidth*scale,h=clip.videoHeight*scale;
-     canvas.getContext(&quot;2d&quot;).drawImage(clip,(480-w)/2,(270-h)/2,w,h);
-     canvas.style.width=&quot;100%&quot;;face.prepend(canvas);
-     clip.removeAttribute(&quot;src&quot;);clip.load();
-    };
-    clip.src=item.url+&quot;#t=0.1&quot;;
-   }catch{icon.textContent=&quot;▶&quot;}
+    const src=entry?await entry.poster:(await window.__gatherParentBridge.chatFile(&quot;thumbnail&quot;,room,id)).jpeg;
+    if(!src||!face.isConnected)return;
+    const img=document.createElement(&quot;img&quot;);img.alt=&quot;&quot;;img.style.cssText=&quot;width:100%;height:100%;object-fit:contain&quot;;img.src=src;face.prepend(img);
+   }catch{}
   }
   if(window.IntersectionObserver){
-   const observer=new IntersectionObserver(entries=&gt;{
-    if(entries.some(entry=&gt;entry.isIntersecting)){observer.disconnect();thumbnail()}
-   });
+   const observer=new IntersectionObserver(rows=&gt;{if(rows.some(r=&gt;r.isIntersecting)){observer.disconnect();showPoster()}});
    observer.observe(face);
-  }else thumbnail();
+  }else showPoster();
+ }else{
+  const icon=document.createElement(&quot;span&quot;);icon.style.fontSize=&quot;32px&quot;;icon.textContent=&quot;📄&quot;;face.append(icon,document.createTextNode(name));
  }
- let loading,objectURL;
- function release(){if(objectURL)URL.revokeObjectURL(objectURL);objectURL=null;preview.replaceChildren()}
- for(const view of kind(name)?[true,false]:[false]){
-  const button=document.createElement(&quot;button&quot;);button.type=&quot;button&quot;;
-  button.textContent=view?&quot;プレビュー&quot;:&quot;ダウンロード&quot;;
-  button.style.margin=&quot;6px 6px 0 0&quot;;
-  button.onclick=async()=&gt;{
-   if(view&amp;&amp;preview.childNodes.length){release();button.textContent=&quot;プレビュー&quot;;return}
-   button.disabled=true;info.textContent=&quot;読み込み中…&quot;;
-   try{
-    if(Date.now()&gt;=+expiry)throw Error(&quot;期限切れです&quot;);
-    loading??=window.__gatherParentBridge.chatFile(&quot;open&quot;,room,id);
-    const {blob,name:actual}=await loading;
-    if(name!==actual)throw Error(&quot;ファイル名が一致しません&quot;);
-    info.textContent=&quot;&quot;;
-    if(!view){
-     const a=document.createElement(&quot;a&quot;);a.download=actual;a.href=URL.createObjectURL(blob);
-     a.click();setTimeout(()=&gt;URL.revokeObjectURL(a.href),60000);return;
-    }
-    const type=kind(actual);
-    if(type===&quot;text&quot;){
-     const pre=document.createElement(&quot;pre&quot;);pre.style.cssText=&quot;max-height:320px;overflow:auto;white-space:pre-wrap&quot;;
-     pre.textContent=await blob.slice(0,262144).text();preview.append(pre);
-     if(blob.size&gt;262144)info.textContent=&quot;先頭256KBを表示しています&quot;;
-    }else{
-     const media=document.createElement(type===&quot;pdf&quot;?&quot;iframe&quot;:type);
-     media.style.cssText=&quot;width:100%;max-height:360px;border:0&quot;;
-     if(type===&quot;pdf&quot;)media.style.height=&quot;350px&quot;;
-     else{media.controls=true;media.playsInline=true;media.onerror=()=&gt;{info.textContent=&quot;この形式はダウンロードして開いてください&quot;}}
-     const ext=actual.split(&quot;.&quot;).pop().toLowerCase();
-     const mime={pdf:&quot;application/pdf&quot;,mp3:&quot;audio/mpeg&quot;,m4a:&quot;audio/mp4&quot;,mov:&quot;video/quicktime&quot;,m4v:&quot;video/mp4&quot;,ogv:&quot;video/ogg&quot;,opus:&quot;audio/ogg&quot;,mkv:&quot;video/x-matroska&quot;,avi:&quot;video/x-msvideo&quot;}[ext]||type+&quot;/&quot;+ext;
-     objectURL=URL.createObjectURL(blob.slice(0,blob.size,mime));
-     media.src=objectURL;preview.append(media);
-    }
-    button.textContent=&quot;閉じる&quot;;
-   }catch(err){info.textContent=err.message}finally{loading=null;button.disabled=false}
-  };
-  tools.append(button);
- }
- tools.append(info,preview);return box;
+ face.onclick=async()=&gt;{
+  face.disabled=true;info.textContent=&quot;読み込み中…&quot;;
+  try{
+   if(Date.now()&gt;=expiry)throw Error(&quot;期限切れです&quot;);
+   const result=entry?{blob:entry.file,name}:await window.__gatherParentBridge.chatFile(&quot;open&quot;,room,id);
+   if(!face.isConnected)return;
+   if(result.name!==name)throw Error(&quot;ファイル名が一致しません&quot;);
+   const blob=result.blob,ext=name.split(&quot;.&quot;).pop().toLowerCase();
+   const mime=({pdf:&quot;application/pdf&quot;,mp3:&quot;audio/mpeg&quot;,m4a:&quot;audio/mp4&quot;,mov:&quot;video/quicktime&quot;,m4v:&quot;video/mp4&quot;,ogv:&quot;video/ogg&quot;,opus:&quot;audio/ogg&quot;,mkv:&quot;video/x-matroska&quot;,avi:&quot;video/x-msvideo&quot;,mpg:&quot;video/mpeg&quot;})[ext]||(video?&quot;video/&quot;:&quot;audio/&quot;)+ext;
+   const url=URL.createObjectURL(blob.slice(0,blob.size,mime));
+   const download=document.createElement(&quot;a&quot;);
+   download.textContent=&quot;↓ ダウンロード&quot;;download.href=url;download.download=name;
+   download.style.cssText=&quot;display:inline-block;background:#047569;color:white;padding:9px 14px;border-radius:20px;text-decoration:none;font-size:14px&quot;;
+   info.textContent=&quot;&quot;;
+   if(video){
+    const player=document.createElement(&quot;video&quot;);
+    player.style.cssText=&quot;display:block;width:min(360px,60vw);max-height:48vh;background:#111;border-radius:12px;margin-bottom:6px&quot;;
+    player.controls=true;player.playsInline=true;player.src=url;
+    player.onerror=()=&gt;{info.textContent=&quot;この動画はダウンロードして開いてください&quot;};
+    face.replaceWith(player,download);
+    player.play().catch(()=&gt;{});
+    const observer=new MutationObserver(()=&gt;{if(!player.isConnected){observer.disconnect();player.pause();URL.revokeObjectURL(url)}});
+    observer.observe(document.body,{subtree:true,childList:true});
+    return;
+   }
+   const dialog=document.createElement(&quot;dialog&quot;),bar=document.createElement(&quot;div&quot;),close=document.createElement(&quot;button&quot;),title=document.createElement(&quot;h3&quot;),content=document.createElement(&quot;div&quot;);
+   dialog.style.cssText=&quot;width:min(840px,90vw);max-height:88vh;box-sizing:border-box;padding:18px;border:0;border-radius:16px;color:var(--gather-ink,#172331);background:var(--gather-surface,#fff);box-shadow:0 18px 60px #0004&quot;;
+   bar.style.cssText=&quot;display:flex;align-items:center;justify-content:space-between&quot;;
+   close.type=&quot;button&quot;;close.textContent=&quot;✕&quot;;close.setAttribute(&quot;aria-label&quot;,&quot;閉じる&quot;);close.onclick=()=&gt;dialog.close();
+   title.textContent=name;title.style.overflowWrap=&quot;anywhere&quot;;
+   content.style.cssText=&quot;max-height:62vh;overflow:auto&quot;;
+   bar.append(download,close);dialog.append(bar,title,content);document.body.append(dialog);
+   dialog.onclose=()=&gt;{dialog.querySelector(&quot;audio&quot;)?.pause();dialog.remove();URL.revokeObjectURL(url)};
+   dialog.showModal();
+   if(/^(txt|md|csv|json|log|html?|css|js|ts|py|xml|ya?ml|sql|java|c|cpp|rs|go|sh)$/.test(ext)){
+    const pre=document.createElement(&quot;pre&quot;);pre.style.cssText=&quot;white-space:pre-wrap;overflow-wrap:anywhere&quot;;
+    pre.textContent=await blob.slice(0,524288).text();content.append(pre);
+    if(blob.size&gt;524288)content.append(&quot;先頭512KBを表示しています&quot;);
+   }else if(ext===&quot;pdf&quot;){
+    const frame=document.createElement(&quot;iframe&quot;);frame.title=name;frame.style.cssText=&quot;width:100%;height:60vh;border:0&quot;;frame.src=url;content.append(frame);
+   }else if(/^(mp3|wav|m4a|aac|ogg|flac|opus)$/.test(ext)){
+    const audio=document.createElement(&quot;audio&quot;);audio.controls=true;audio.src=url;audio.style.width=&quot;100%&quot;;content.append(audio);
+   }else content.textContent=&quot;📄 &quot;+Math.ceil(blob.size/1024)+&quot; KB ・ この形式はダウンロードして開いてください。&quot;;
+  }catch(err){info.textContent=err.message}finally{face.disabled=false}
+ };
+ return box;
 }
 function createMessageContent(e){
  const attachment=/\[file:([a-f0-9-]{36}):(\d{13}):(\d{1,9}):([^\]\s]{1,1700})\]$/.exec(e);
@@ -2293,14 +2296,14 @@ body.gather-fullscreen-chat #gatherParticipantsButton{display:none!important}
 <script id="chanpro-hover-shortcuts-script">(()=>{const e=document.getElementById("chanproTopBar"),t=document.getElementById("chanproFrameOverlay"),n=document.getElementById("pageFrame");function o(){t.classList.remove("open"),n.src="about:blank";try{"function"==typeof window.showPage&&window.showPage("home")}catch(e){console.warn("ホームへ戻る処理:",e)}document.querySelector(".main")?.scrollTo?.({top:0,behavior:"auto"}),window.scrollTo(0,0)}[{label:"chanpro-gather",home:!0},{label:"チャット",chat:!0,iconUrl:"https://img.icons8.com/?size=160&id=bz2nLhYZWgCb&format=png"},{label:"ChanPro AI",ai:!0}].forEach((a=>{if(!a)return;const c=document.createElement("button");if(c.type="button",a.home&&(c.className="home-tab"),a.iconUrl){const e=document.createElement("img");e.src=a.iconUrl,e.alt="",e.onerror=()=>{e.style.display="none"},c.append(e)}const r=document.createElement("span");r.textContent=a.label||"ページ",c.append(r),c.addEventListener("click",(()=>{a.home?(document.getElementById("app")?.classList.contains("ai-fullscreen")&&window.aiToggleFullscreen?.(),o()):a.chat?(document.getElementById("app")?.classList.contains("ai-fullscreen")&&window.aiToggleFullscreen?.(),t.classList.remove("open"),"function"==typeof window.showPage&&window.showPage("chat")):a.ai?(t.classList.remove("open"),"function"==typeof window.aiToggleFullscreen&&document.getElementById("app")?.classList.contains("ai-fullscreen")?window.aiToggleFullscreen():"function"==typeof window.aiOpenFullscreenFromTop&&window.aiOpenFullscreenFromTop()):/^https?:\/\//i.test(a.url||"")&&(n.src=a.url,t.classList.add("open"))})),e.appendChild(c)}));const a=document.getElementById("chanproTopReveal"),c=()=>e.style.transform="translateY(0)",r=()=>{e.matches(":hover")||a.matches(":hover")||e.contains(document.activeElement)||(e.style.transform="translateY(-110%)")};function s(){document.querySelectorAll(".nav button").forEach((e=>{(e.textContent||"").trim().includes("チャット")&&e.remove()}))}a.addEventListener("mouseenter",c),a.addEventListener("click",c),e.addEventListener("mouseenter",c),e.addEventListener("mouseleave",(e=>{e.clientY>30&&r()})),document.addEventListener("mousemove",(t=>{t.clientY<=26?c():t.clientY>58&&!e.matches(":hover")&&!a.matches(":hover")&&r()})),a.addEventListener("mouseleave",(e=>{e.clientY>58&&r()})),document.addEventListener("keydown",(e=>{"Escape"===e.key&&o()})),"loading"===document.readyState?document.addEventListener("DOMContentLoaded",s,{once:!0}):s(),window.addEventListener("load",s,{once:!0})})()</script>
 <script id="gather-chat-width-persist-and-login-retry">(()=>{let t=null,e=null;const n=()=>{try{return"undefined"!=typeof currentUser?currentUser:window.currentUser||null}catch(t){return window.currentUser||null}};async function i(){const t=n(),e=(()=>{try{return"undefined"!=typeof supabaseClient?supabaseClient:window.supabaseClient||null}catch(t){return window.supabaseClient||null}})();if(!t?.id||!e)return;const i=getComputedStyle(document.documentElement).getPropertyValue("--gather-chat-width").replace("px",""),o=document.getElementById("homeChatWidget"),s=Math.max(240,Math.min(760,Number(window.__gatherHomeChatWidth||i||o?.getBoundingClientRect?.().width||390)));try{const e=await window.gatherSecureApi("user-settings",{settings:{home_chat_width:s}});t.settings={...t.settings||{},...e.settings||{},home_chat_width:s},window.currentUser=t,window.__gatherHomeChatWidth=s,console.info("チャット幅をVercel経由で保存:",s)}catch(t){console.warn("チャット幅のVercel保存に失敗:",t)}}function o(){clearTimeout(t),t=setTimeout(i,5e3)}function s(){const t=document.getElementById("homeChatResizeHandle");t&&!t.dataset.persistWidthInstalled&&(t.dataset.persistWidthInstalled="1",t.addEventListener("pointermove",(()=>{t.classList.contains("dragging")&&o()}),{passive:!0}),t.addEventListener("pointerup",o),t.addEventListener("pointercancel",o),t.addEventListener("dblclick",(()=>{window.__gatherHomeChatWidth=390,document.documentElement.style.setProperty("--gather-chat-width","390px"),o()})))}function a(){const t=document.getElementById("chatPageFrame");try{window.__gatherSendChatFrame({type:"gather-chat-session-refresh"})}catch(t){console.warn("チャット同期再試行:",t)}}document.addEventListener("DOMContentLoaded",(()=>{s(),e=setInterval((()=>{s(),n()?.id&&(a(),clearInterval(e),e=null)}),700)})),window.addEventListener("load",s);const r=window.login;if("function"==typeof r&&!r.__chatSyncRetry){const t=async function(...t){const e=await r.apply(this,t);return setTimeout(a,100),setTimeout(a,900),e};t.__chatSyncRetry=!0,window.login=t}})()</script>
 <script id="gather-final-auth-settings-width-posthog-fix-20261019">(()=>{"use strict";const t=t=>document.getElementById(t),e=()=>{try{return"undefined"!=typeof currentUser?currentUser:window.currentUser||null}catch(t){return window.currentUser||null}},n=()=>({home_chat_enabled:!0,manual_chat_join:!1,default_chat_room:"room",chat_sound_enabled:!0,notification_volume:.5,...(e()||{}).settings||{}});function a(){const t=e();if(!t?.id||!window.posthog||"function"!=typeof window.posthog.identify)return;const n=String(t.id),a=String(t.username||"");try{window.posthog.identify(n,{user_id:n,username:a}),window.posthog.people?.set?.({user_id:n,username:a})}catch(t){console.warn("PostHogユーザー情報の設定:",t)}}let o=0,r=null;function i(){const user=e(),settings=n();if(!user?.id)return!1;const session={id:String(user.id),username:String(user.username||""),icon_url:user.icon_url||null,role:user.role||"user",verified:!!user.verified,rank:Number(user.rank)||0};window.__gatherSendChatFrame({type:"gather-chat-session",session,settings,home_chat_enabled:settings.home_chat_enabled!==false,manual_chat_join:!!settings.manual_chat_join,default_chat_room:String(settings.default_chat_room||"room"),chat_sound_enabled:settings.chat_sound_enabled!==false,notification_volume:Number(settings.notification_volume??.5),chat_auto_scroll_enabled:settings.chat_auto_scroll_enabled!==false});if(settings.home_chat_enabled===false)window.__gatherSendChatFrame({type:"gather-chat-disable",disabled:true});else{window.__gatherSendChatFrame({type:"gather-chat-disable",disabled:false});if(!settings.manual_chat_join)window.__gatherSendChatFrame({type:"gather-chat-start"})}return!0}function s(){a();i()}window.getChanProSession=window.getChanProSession||(()=>{const t=e();return t?.id?{id:String(t.id),username:String(t.username||""),icon_url:t.icon_url||null,role:t.role||"user"}:null}),window.__gatherSyncChatFromPost=s,window.addEventListener("message",(t=>{"chanpro-chat-session-ready"===t.data?.type&&s()}));const c=t("chatPageFrame");c&&c.addEventListener("load",s);let d=Promise.resolve();async function h(t,n=!1){const a=e();if(!a?.id)return n&&window.toast?.("ログイン後に設定を保存できます"),!1;const o=d.catch((()=>{})).then((async()=>{const e=await window.gatherSecureApi("user-settings",{settings:t});return a.settings={...a.settings||{},...e.settings||{},...t},window.currentUser=a,window.__gatherHomeChatEnabled=!1!==a.settings.home_chat_enabled,n&&window.toast?.("設定を保存しました"),i(),!0}));d=o.catch((()=>{}));try{return await o}catch(t){return console.error("アカウント設定の保存に失敗:",t),n&&window.toast?.("設定を保存できませんでした: "+(t?.message||"通信エラー")),!1}}window.__gatherSaveSettingsPatch=h,document.addEventListener("change",(t=>{const e=t.target;if(!e?.id)return;const n={accountHomeChatEnabled:["home_chat_enabled",!!e.checked],accountManualChatJoin:["manual_chat_join",!!e.checked],accountChatSound:["chat_sound_enabled",!!e.checked],accountSoundVolume:["notification_volume",Number(e.value)],accountSystemColor:["system_color",e.value||"blue"],accountPostSound:["post_notification_sound_enabled",!!e.checked]}[e.id];n&&h({[n[0]]:n[1]},!0)}),!0);let u=null,l=390;async function _(){const n=e(),a=(()=>{try{return"undefined"!=typeof supabaseClient?supabaseClient:window.supabaseClient||null}catch(t){return window.supabaseClient||null}})();if(n?.id&&a)try{const{data:e,error:o}=await a.from("users").select("settings").eq("id",n.id).maybeSingle();if(o)throw o;if(e?.settings&&Number.isFinite(Number(e.settings.home_chat_width))){const n=Math.max(240,Math.min(760,Number(e.settings.home_chat_width)));window.__gatherHomeChatWidth=n,document.documentElement.style.setProperty("--gather-chat-width",n+"px");const a=t("homeChatWidget");a&&(a.style.width=n+"px"),l=n}}catch(t){console.warn("保存済みチャット幅の読み込み:",t)}}async function g(){const n=e();if(!n?.id)return;const a=function(){const e=parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--gather-chat-width")),n=t("homeChatWidget");return Math.max(240,Math.min(760,Math.round(Number(window.__gatherHomeChatWidth||e||n?.getBoundingClientRect?.().width||390))))}();try{const t=await window.gatherSecureApi("user-settings",{settings:{home_chat_width:a}});n.settings={...n.settings||{},...t.settings||{},home_chat_width:a},window.currentUser=n,window.__gatherHomeChatWidth=a,l=a,console.info("チャット幅を保存:",a)}catch(t){console.warn("チャット幅の保存失敗（次回操作時に再試行）:",t)}}function m(){clearTimeout(u),u=setTimeout(g,2e3)}document.addEventListener("pointerup",(t=>{t.target?.closest?.("#homeChatResizeHandle")&&m()}),!0),document.addEventListener("pointercancel",(t=>{t.target?.closest?.("#homeChatResizeHandle")&&m()}),!0),document.addEventListener("dblclick",(e=>{if(!e.target?.closest?.("#homeChatResizeHandle"))return;window.__gatherHomeChatWidth=390,document.documentElement.style.setProperty("--gather-chat-width","390px");const n=t("homeChatWidget");n&&(n.style.width="390px"),m()}),!0),window.addEventListener("error",(t=>{String(t.message||"").includes("chat")&&console.warn("チャット側エラー。ポスト機能は継続します")}));const w=window.afterLogin;if("function"==typeof w&&!w.__gatherNonBlockingChat){const t=async function(...t){const e=await w.apply(this,t);return a(),s(),_(),e};t.__gatherNonBlockingChat=!0,window.afterLogin=t}document.addEventListener("DOMContentLoaded",(()=>{a(),e()?.id&&(s(),_())})),window.addEventListener("load",(()=>{a(),e()?.id&&(s(),_())}))})()</script><script id="gather-postmessage-parent-bridge-20261019">(()=>{function current(){try{return typeof currentUser!=="undefined"?currentUser:window.currentUser||null}catch(_){return null}}function sendSession(){const user=current(),settings={...(user?.settings||{})};window.__gatherSyncSystemColor?.(settings);const shared=user?.id?{id:String(user.id),username:String(user.username||""),icon_url:user.icon_url||null,cover_url:user.cover_url||null,profile:user.profile||"",points:Number(user.points)||0,stamp_list:Array.isArray(user.stamp_list)?user.stamp_list:[],ban_until:user.ban_until||null,role:user.role||"user",verified:!!user.verified,rank:Number(user.rank)||0}:null;window.__CHANPRO_SHARED_LOGIN__=shared;window.__gatherSharedDataSet?.("session",shared);window.__gatherSharedDataSet?.("settings",settings);window.__gatherSharedDataSet?.("updatedAt",Date.now());window.__gatherSendChatFrame({type:"gather-chat-map-updated",sharedMap:{session:shared,settings,sessionToken:window.__gatherSessionToken||null,updatedAt:Date.now()}})}window.__gatherPostChatSync=sendSession;window.addEventListener("message",async event=>{const data=event.data||{},peer=window.__gatherChatFramePeers?.get("chat");if(data.type==="chanpro-chat-session-ready"){if(peer&&event.source===peer)sendSession();return}if(data.type==="gather-chat-rpc"){if(!peer||event.source!==peer)return;let result,ok=true,error="";try{const args=Array.isArray(data.args)?data.args:[];if(data.method==="chatFile"){
- const [op,room,item]=args;
+ const [op,room,item,poster]=args;
  if(!window.__gatherSessionToken)throw Error("ログインしてください");
  const upload=op==="upload";
  if(upload&&!(item instanceof Blob))throw Error("ファイルが無効です");
  const path=upload?"/api/chat-file?"+new URLSearchParams({room,name:item.name}):"/api/secure";
  const response=await fetch(window.CHANPRO_API_ORIGIN+path,{
   method:"POST",cache:"no-store",
-  headers:{Authorization:"Bearer "+window.__gatherSessionToken,"Content-Type":upload?(item.type||"application/octet-stream"):"application/json"},
+  headers:{...(upload&&poster?{"X-Chat-Poster":poster}:{}),Authorization:"Bearer "+window.__gatherSessionToken,"Content-Type":upload?(item.type||"application/octet-stream"):"application/json"},
   body:upload?item:JSON.stringify({action:"chat-file-open",payload:{id:item,roomName:room,thumbnail:op==="thumbnail"}})
  });
  if(!response.ok)throw Error((await response.json().catch(()=>({}))).error||"ファイルを取得できません");
