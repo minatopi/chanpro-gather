@@ -176,6 +176,18 @@
 <button id="rtcLeave" style="background:#be123c" hidden>退出</button>
 </div></section>
 
+<style>
+:where(button){cursor:pointer;transition:background-color .15s,color .15s,box-shadow .15s}
+:where(button):focus-visible{outline:3px solid #16a394;outline-offset:3px}
+:where(button):disabled{opacity:.55;cursor:not-allowed}
+#scheduledPage .pageHeader{display:flex;justify-content:space-between;align-items:center}
+#scheduledPage button{border:1px solid #0b8276;border-radius:24px;padding:8px 16px;background:#08766b;color:white;font:inherit;font-size:14px;font-weight:700;cursor:pointer}
+#scheduledPage button:hover{background:#065d54}
+#scheduledPage .cancelSchedule{background:transparent;border-color:#df7882;color:#d3384a}
+#scheduledPage .cancelSchedule:hover{background:#b42338;color:white}
+#scheduledPage button:disabled{cursor:wait;opacity:.6}
+#scheduledRows article{border:1px solid #94a3b866;border-radius:15px;margin-bottom:12px;padding:16px;overflow-wrap:anywhere}
+</style>
 <section id="scheduledPage" class="hidden ph-no-capture">
 <div class="pageHeader">予約投稿一覧 <button class="secondary" onclick="showScheduledPosts()">更新</button></div>
 <div id="scheduledRows" aria-live="polite" style="padding:16px"></div></section>
@@ -190,11 +202,27 @@ async function showScheduledPosts(){
   box.textContent=posts.length?"":"予約中の投稿はありません";
   for(const post of posts){
    const row=document.createElement("article"),title=document.createElement("strong"),body=document.createElement("p");
-   row.style.cssText="padding:16px 0;border-bottom:1px solid #94a3b855;overflow-wrap:anywhere";
+
    title.textContent=new Date(post.due).toLocaleString()+" ・ "+({waiting:"予約中",sending:"投稿処理中",failed:"投稿失敗"}[post.state]||post.state)+(post.limited?" ・ 限定公開":"");
    body.style.whiteSpace="pre-wrap";
    body.textContent=post.content||post.question||"メディアまたは引用投稿";
    row.append(title,body);box.append(row);
+   if(post.state==="waiting"||post.state==="failed"){
+    const cancel=document.createElement("button");
+    cancel.type="button";cancel.className="cancelSchedule";
+    cancel.textContent=post.state==="waiting"?"予約を取り消す":"一覧から削除";
+    cancel.onclick=async()=>{
+     const message=new Date(post.due).toLocaleString()+" の予約投稿を削除しますか？";
+     if(!await window.gatherConfirmMessage(message))return;
+     cancel.disabled=true;
+     try{
+      await window.__chanproSecureRequest("scheduled-cancel",{id:post.id});
+      row.remove();if(!box.childElementCount)box.textContent="予約中の投稿はありません";
+      toast("予約投稿を削除しました");
+     }catch(error){cancel.disabled=false;toast(error.message);if(error.status===409)await showScheduledPosts()}
+    };
+    row.append(cancel);
+   }
   }
  }catch(e){box.textContent=e.message}
 }
