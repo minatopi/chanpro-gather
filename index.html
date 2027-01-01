@@ -1445,6 +1445,7 @@ OK
 &lt;div id=chatNotify&gt;&lt;/div&gt;
 &lt;div id=chat&gt;
 &lt;/div&gt;
+&lt;button type=&quot;button&quot; id=&quot;awayToggle&quot; onclick=&quot;toggleAway()&quot; aria-pressed=&quot;false&quot; style=&quot;align-self:flex-start;flex:none;width:auto!important;margin:5px 0 0;padding:5px 10px;font-size:12px;position:relative;pointer-events:auto&quot;&gt;☾ 放置中にする&lt;/button&gt;
 &lt;div style=display:flex;margin-top:10px;gap:5px&gt;
 &lt;button onclick=selectImage() title=&quot;画像・動画・ファイルを添付&quot; aria-label=&quot;ファイルを添付&quot;&gt;
 ＋
@@ -1692,6 +1693,9 @@ async function receiveMQTT(e,n){let o;try{o=JSON.parse(n.toString())}catch(e){re
 const storedText=text.replace(/data:image\/[^\s]+/g,&quot;&quot;).trim();const sent=await window.__gatherParentBridge.gatherSecureApi(&quot;chat-history-add&quot;,{message:storedText,realtimeMessage:text,msgId:message.msgId,replyTo:message.replyTo||null,roomName:userRoom});if(!sent?.ok)throw new Error(sent?.error||&quot;メッセージを保存できませんでした&quot;);if(!history[message.msgId]&amp;&amp;!removedChatMessages.has(message.msgId)){history[message.msgId]=message;await addMsg(userName,text,true,message.time,document.getElementById(&quot;chat&quot;),clientId,message.msgId,message.replyTo||null)}input.value=&quot;&quot;;pendingChatFile=null;renderFilePreview();imageData=null;document.getElementById(&quot;imagePreview&quot;).innerHTML=&quot;&quot;;document.getElementById(&quot;imageInput&quot;).value=&quot;&quot;;clearReply();await addPoints(text,message.msgId);if(typeof updatePointRank===&quot;function&quot;)updatePointRank();if(Object.keys(members).length===1)saveRetainHistory()}catch(error){console.warn(&quot;Chat send failed:&quot;,error);showChatNotify(error?.message||&quot;Chat send failed&quot;,null)}}function requestSync(){syncFinished=!1,client.publish(`chanpro-chat/${userRoom}/sync`,JSON.stringify({type:&quot;request&quot;,id:clientId}),{qos:1}),syncTimer=setTimeout((()=&gt;{syncFinished=!0}),3e3)}function syncMessage(e){if(&quot;request&quot;===e.type&amp;&amp;Object.values(history).sort(((e,n)=&gt;e.time-n.time)).forEach((n=&gt;{client.publish(`chanpro-chat/${userRoom}/sync`,JSON.stringify({type:&quot;send&quot;,target:e.id,data:n}),{qos:1})})),&quot;send&quot;===e.type){if(e.target!==clientId)return;syncBuffer.push(e.data),clearTimeout(syncTimer),syncTimer=setTimeout((()=&gt;{syncBuffer.sort(((e,n)=&gt;e.time-n.time)),syncBuffer.forEach((e=&gt;{receiveMessage(e)})),syncBuffer=[],syncFinished=!0}),500)}}let chatAway=false;
 function toggleAway(){
  chatAway=!chatAway;
+ const toggle=document.getElementById(&quot;awayToggle&quot;);
+ toggle.setAttribute(&quot;aria-pressed&quot;,String(chatAway));
+ toggle.textContent=chatAway?&quot;☾ 放置中を解除&quot;:&quot;☾ 放置中にする&quot;;
  announce();
  showMembers();
 }
@@ -1762,16 +1766,6 @@ function showMembers(){
  const selfMember={...myProfile,id:selfId,name:userName,verified:!!myProfile?.verified,role:myProfile?.role||&quot;user&quot;,rank:Number(myProfile?.rank)||0};
  const rows=[{id:selfId,member:selfMember,self:true},...Array.from(unique.values()).filter(row=&gt;row.id!==selfId).map(row=&gt;({...row,self:false}))];
  if(count)count.innerText=membersLoading?&quot;読み込み中…&quot;:&quot;参加人数: &quot;+rows.length;
- if(count){
-  const toggle=document.createElement(&quot;button&quot;);
-  toggle.id=&quot;awayToggle&quot;;
-  toggle.type=&quot;button&quot;;
-  toggle.style.cssText=&quot;margin-left:6px;padding:2px 6px;font-size:12px&quot;;
-  toggle.setAttribute(&quot;aria-pressed&quot;,String(chatAway));
-  toggle.textContent=chatAway?&quot;放置中を解除&quot;:&quot;放置中にする&quot;;
-  toggle.onclick=toggleAway;
-  count.appendChild(toggle);
- }
  const version=++__memberRenderVersion;
  list.replaceChildren();
  for(const entry of rows){
