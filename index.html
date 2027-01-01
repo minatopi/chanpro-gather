@@ -1781,9 +1781,16 @@ function showMembers(){
   const li=document.createElement(&quot;li&quot;);
   li.style.cursor=&quot;pointer&quot;;
   const name=document.createElement(&quot;span&quot;);
-  name.textContent=(entry.member?.name||entry.member?.username||&quot;ユーザー&quot;)+(entry.self?&quot; (あなた)&quot;:&quot;&quot;)+((entry.self?chatAway:entry.member?.away)?&quot; 放置中&quot;:&quot;&quot;);
+  name.textContent=(entry.member?.name||entry.member?.username||&quot;ユーザー&quot;)+(entry.self?&quot; (あなた)&quot;:&quot;&quot;);
   name.style.fontWeight=&quot;600&quot;;
   li.appendChild(name);
+  li.dataset.chanproProfileLink=&quot;1&quot;;
+  if(entry.self?chatAway:entry.member?.away){
+   const badge=document.createElement(&quot;span&quot;);
+   badge.textContent=&quot;☾ 放置中&quot;;
+   badge.style.cssText=&quot;display:inline-block;vertical-align:middle;margin-left:4px;padding:1px 6px;border-radius:99px;background:#ede9fe;color:#5b21b6;font:600 11px/1.5 sans-serif;white-space:nowrap&quot;;
+   li.appendChild(badge);
+  }
   const verified=createChatVerifiedBadge(meta,16);if(verified)li.appendChild(verified);
   const admin=createChatAdminBadge(meta,16);if(admin)li.appendChild(admin);
   li.onclick=function(){try{parent.postMessage({type:&quot;chanpro-open-profile&quot;,username:entry.member?.name||entry.member?.username||&quot;&quot;},&quot;*&quot;)}catch(error){console.warn(&quot;ポストプロフィールを開けません:&quot;,error)}};
@@ -1986,8 +1993,13 @@ function showStampList(e){
 const n=document.getElementById(&quot;stampListArea&quot;);n&amp;&amp;(n.innerHTML=&quot;&quot;,n.style.display=&quot;grid&quot;,n.style.gridTemplateColumns=&quot;repeat(auto-fit,minmax(min(72px,100%),1fr))&quot;,n.style.minHeight=&quot;0&quot;,n.style.flex=&quot;1&quot;,n.style.alignContent=&quot;start&quot;,n.style.gap=&quot;5px&quot;,n.style.height=&quot;300px&quot;,n.style.maxHeight=&quot;300px&quot;,n.style.overflowY=&quot;auto&quot;,n.style.overflowX=&quot;hidden&quot;,n.style.boxSizing=&quot;border-box&quot;,e.forEach((e=&gt;{const t=document.createElement(&quot;div&quot;);t.style.textAlign=&quot;center&quot;;t.style.overflowWrap=&quot;anywhere&quot;;
  const pin=document.createElement(&quot;button&quot;);
  pin.type=&quot;button&quot;;
- pin.textContent=pins.has(e.id)?&quot;固定解除&quot;:&quot;固定&quot;;
- pin.setAttribute(&quot;aria-label&quot;,e.name+&quot;を&quot;+pin.textContent);
+ t.style.position=&quot;relative&quot;;
+ const pinned=pins.has(e.id);
+ pin.title=e.name+(pinned?&quot;の固定を解除&quot;:&quot;を固定&quot;);
+ pin.setAttribute(&quot;aria-label&quot;,pin.title);
+ pin.setAttribute(&quot;aria-pressed&quot;,String(pinned));
+ pin.style.cssText=&quot;position:absolute;top:1px;right:1px;z-index:1;display:grid!important;place-items:center;width:24px!important;height:24px!important;min-width:0!important;min-height:0!important;padding:0!important;margin:0!important;border:1px solid #94a3b855;border-radius:50%!important;box-sizing:border-box;background:&quot;+(pinned?&quot;#6d28d9&quot;:&quot;#ffffffed&quot;)+&quot;!important;color:&quot;+(pinned?&quot;white&quot;:&quot;#475569&quot;)+&quot;!important&quot;;
+ pin.innerHTML='&lt;svg aria-hidden=&quot;true&quot; width=&quot;14&quot; height=&quot;14&quot; viewBox=&quot;0 0 24 24&quot; fill=&quot;none&quot; stroke=&quot;currentColor&quot; stroke-width=&quot;2&quot; stroke-linejoin=&quot;round&quot; stroke-linecap=&quot;round&quot;&gt;&lt;path d=&quot;M7 3h10v2l-2 1v6l3 3H6l3-3V6L7 5Z M12 15v7&quot; transform=&quot;rotate(35 12 12)&quot;/&gt;&lt;/svg&gt;';
  pin.onclick=event=&gt;{
   event.stopPropagation();
   if(pins.has(e.id))pins.delete(e.id);else pins.add(e.id);
